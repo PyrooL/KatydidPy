@@ -1,4 +1,4 @@
-# from scipy.sparse import coo_matrix, csc_matrix
+# from scipy.sparse import coo_matrix, csc_matrix # TODO
 import numpy as np
 
 class SpeckProcessor:
@@ -10,6 +10,7 @@ class SpeckProcessor:
     """
     def __init__(
             self, 
+            # Config,
             filename = None,
             filenames = None,
             n_freq_bins = 8192,
@@ -19,6 +20,7 @@ class SpeckProcessor:
             spec_freq_avg = 1, # number of freq bins to average (for improving SNR with nonzero df/dt)
             ):
 
+        # self.Config = Config
         if filename is not None:
             self.filenames = [filename]
         elif filenames is not None:
@@ -29,21 +31,30 @@ class SpeckProcessor:
         self.n_freq_bins = n_freq_bins
         self.freq_min = freq_min
         self.freq_max = freq_max
-        self.ROACH_FFT_avg ROACH_FFT_avg
+        self.ROACH_FFT_avg  = ROACH_FFT_avg
         self.spec_freq_avg = spec_freq_avg
 
         self.loaded = False
-        self.spec_done = False
+        self.done = False
 
     def execute(self):
-        if self.spec_done:
+        print("Executing: SpeckProcessor")
+        if self.done:
             return
         if not self.loaded:
+            print("  load()")
             self.load()
         # do stuff?
-        self.spec_done = True
+        print("  calculate_times()")
+        self.calculate_times()
+        self.done = True
 
-    def load(self)
+    def calculate_times(self):
+        time_bin_width = self.ROACH_FFT_avg * self.n_freq_bins / 2400e6
+        self.time_in_run_c = (0.5 * np.arange(self.spec.shape[1])) * time_bin_width
+        self.time_in_acq_c = (0.5 * np.arange(self.spec.shape[1])) * time_bin_width # TODO: acq time
+
+    def load(self):
         """
         Load data from spec files into dense spec array
         May not be necessary to store full dense array in memory.
@@ -53,9 +64,9 @@ class SpeckProcessor:
         for f in self.filenames:
             if not f.endswith(".speck"):
                 raise ValueError(f"Invalid file extension: {f}")
-        # do stuff
-        # self.spec = [_speck_to_array(f) for f in self.filenames]
+        self.spec = np.concatenate([_speck_to_array(f) for f in self.filenames], axis = 0)
         self.loaded = True
+
 
 def _speck_to_array(
     speck_path,
@@ -163,8 +174,10 @@ def _read_speck_packets(
     selected packet.
     """
 
-    with open(speck_path, "rb") as f:
-        raw_data = np.fromfile(f, dtype=np.uint8)
+    if nFFT != 8192:
+        raise ValueError("nFFT != 8192 not currently supported")
+
+    raw_data = np.fromfile(speck_path, dtype=np.uint8)
 
     n_bins = nFFT // 2
     data_size = len(raw_data)

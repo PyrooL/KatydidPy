@@ -35,6 +35,20 @@ _base_config = {
         "snr_threshold": 7,
         "modulate": False,
     },
+    "ltf": {
+        "min_frequency": 100e6,
+        "max_frequency": 2400e6,
+        "frequency_acceptance": 8e5,
+        "time_gap_tolerance": float = 1e-4,
+        "initial_frequency_acceptance": 0.,
+        "initial_time_acceptance": 0.,
+        "initial_slope": 3.0e8,
+        "rel_slope_diff_to_expand": 0.2,
+        "n_slope_slices": int = 5,
+        "min_points": int = 8,
+        "max_points": int = int(1e8),
+        "min_slope": float = 0.,
+    }
 }
 
 class Config:
