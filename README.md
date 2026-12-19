@@ -1,4 +1,4 @@
-Translating the Katydid analysis core used by He6-CRES into Python. 
+Translating the [Katydid](https://github.com/Helium6CRES/katydid/) analysis core used by He6-CRES into Python. 
 
 Some differences:
  - I'm avoiding recreating the Katydid signals and slots system in favor of more standard Python OOP. 
@@ -21,3 +21,4 @@ Requirements:
  - numpy
  - scipy>=1.18
  - uproot
+ - tqdm

@@ -10,4 +10,7 @@ wheels/
 .venv
 
 # Other
-_test/
+*.spec
+*.speck
+*.spock
+*.yaml
