@@ -2,6 +2,8 @@ import json
 import yaml
 from pathlib import Path
 
+import numpy as np
+
 N_FFT = 8192
 F_MAX = 2400e6
 LO1 = 17.9e9
@@ -11,12 +13,11 @@ HEADER_BYTES = 32
 TRAP_SIGNAL_BIN = 301
 TRAP_SIGNAL_POWER = 25
 
-_base_config = {
+_base_config : dict[str, dict] = {
     "DAQ": {
-        "nFFT": N_FFT,
-        "freq_min": 0.0e6,
-        "freq_max": F_MAX,
-        "LO": LO1,
+        "n_FFT": N_FFT,
+        "bandwidth_hz": F_MAX,
+        "LO_hz": LO1,
         "ROACH_avg": ROACH_AVG,
     },
     "spec": {
@@ -24,61 +25,98 @@ _base_config = {
         "header_bytes": HEADER_BYTES,
     },
     "speck": {
-        "slices": int(F_MAX / (N_FFT * ROACH_AVG)) # 146484
+        "slices": int(F_MAX / (N_FFT * ROACH_AVG)),
         "header_bytes": HEADER_BYTES,
         "trap_signal_bin": TRAP_SIGNAL_BIN,
         "trap_signal_power": TRAP_SIGNAL_POWER,
     },
     "discrim": {
-        "min_bin": TRAP_SIGNAL_BIN - 1,
+        "min_bin": TRAP_SIGNAL_BIN + 5,
         "max_bin": N_FFT - 1,
-        "snr_threshold": 7,
-        "modulate": False,
+        "snr_threshold": 7.0,
+        # "modulate": False,
+        # "sigma_threshold": 0., 
+        # "neighborhood_radius": 0,  
+        # "amp": 0.,
+        # "period": 1., 
+        # "phase": 0.,
     },
     "ltf": {
-        "min_frequency": 100e6,
-        "max_frequency": 2400e6,
-        "frequency_acceptance": 8e5,
-        "time_gap_tolerance": float = 1e-4,
-        "initial_frequency_acceptance": 0.,
-        "initial_time_acceptance": 0.,
-        "initial_slope": 3.0e8,
-        "rel_slope_diff_to_expand": 0.2,
-        "n_slope_slices": int = 5,
-        "min_points": int = 8,
-        "max_points": int = int(1e8),
-        "min_slope": float = 0.,
-    }
+        "min_frequency_hz": 100e6,
+        "max_frequency_hz": 2400e6,
+        "frequency_acceptance_hz": 8e5,
+        "time_gap_tolerance_s": 1e-4,
+        "initial_frequency_acceptance_hz": 0.0,
+        "initial_time_acceptance_s": 0.0,
+        "initial_slope_hz_per_s": 3.0e8,
+        "min_slope_hz_per_s": 0.0,
+        "rel_slope_diff_to_expand_hz_per_s": 0.2,
+        "n_slope_slices": 5,
+        "min_points": 8,
+        "max_points": int(1e8),
+    },
 }
 
 class Config:
-    def __init__(self, config_dict = None):
-        self.config = sanitize(_base_config)
+    def __init__(self, config_dict : dict[str, dict] | None = None):
+        self.config_dict = sanitize(_base_config)
         if config_dict is not None:
             self.update(config_dict)
-    def update(self, config_dict):
-        config_dict = sanitize(config_dict)
-        for module_name, module_dict in config_dict.items():
+
+    def __getattr__(self, name):
+        """
+        Allow dot-accessing each processor's config 
+        e.g. Config.DAQ = Config.config_dict["DAQ"], etc.
+        """
+        if name in self.config_dict.keys():
+            return self.config_dict[name]
+        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+    
+    def update(self, update_dict : dict[str, dict]):
+        """
+        Update keys in a dict with a smaller config
+        Does not touch any keys not included in 
+        """
+        update_dict = sanitize(update_dict)
+        for module_name, module_dict in update_dict.items():
+            target = self.config_dict[module_name]# self.config_dict.setdefault(module_name, {})
             for param_name, value in module_dict.items():
-                self.config[module_name][param_name] = value
-        return self.config
+                target[param_name] = value
+        return self.config_dict
+
     def reset(self):
-        self.config = sanitize(_base_config)
-    def load(self, filepath):
+        """
+        Set config dict back to _base_config
+        """
+        self.config_dict = sanitize(_base_config)
+
+    def load(self, filepath: str | Path):
+        """
+        Load a config from a .json or .yaml file
+        """
         p = Path(filepath)
         loaded = {}
         if p.suffix == ".json":
             loaded = _load_json(p)
         elif p.suffix == ".yaml":
             loaded = _load_yaml(p)
+        else:
+            raise ValueError(f"Unsupported config file extension: {p.suffix}")
         self.update(loaded)
-    def dump(self, filepath):
-        self.config = sanitize(self.config)
+
+    def dump(self, filepath: str | Path):
+        """
+        Save a config to a .json or .yaml file
+        """
+        self.config_dict = sanitize(self.config_dict)
         p = Path(filepath)
-        if p.suffix == ".json":
-            _save_json(self.config, p)
-        elif p.suffix == ".yaml":
-            _save_yaml(self.config, p)
+        suffix = p.suffix
+        if suffix == ".json":
+            _save_json(self.config_dict, p)
+        elif suffix == ".yaml":
+            _save_yaml(self.config_dict, p)
+        else:
+            raise ValueError(f"Unsupported config file extension: {p.suffix}")
 
 def sanitize(x):
     """

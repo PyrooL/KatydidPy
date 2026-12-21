@@ -15,30 +15,13 @@ DiscrimPoint = np.dtype([
 ])
 
 class VariableSpectrumDiscriminator:
-    def __init__(
-            self,
-            min_bin: int = 301,
-            max_bin: int = 8191,
-            snr_threshold_power: float = 7.,
-            #modulate: bool = False,
-            #sigma_threshold: float = 5,
-            # neighborhood_radius: int = 0,
-            # amp: float = 0.,
-            # period: float = 1.,
-            # phase = 0.,
-            ):
-        self.min_bin = min_bin
-        self.max_bin = max_bin
-
-        self.snr_mode = snr_threshold_power > 0
-        self.snr_threshold_power = snr_threshold_power
-
-        # self.sigma_threshold = sigma_threshold
-        # self.neighborhood_radius = neighborhood_radius
-        # self.modulate = modulate
-        # self.amp = amp
-        # self.period = period
-        # self.phase = phase
+    def __init__(self, config):
+        
+        self.config = config
+        discrim_config = self.config.discrim
+        for k, v in discrim_config.items():
+            print(f"Configuring {self.__class__.__name__}: {k} = {v}")
+            setattr(self, k, v)
 
         self.points = []
         self.done = False
@@ -50,16 +33,17 @@ class VariableSpectrumDiscriminator:
         if not (spec.done and speck.done):
             raise RuntimeError("Not done loading data!")
 
-        print("Executing: VariableSpectrumDiscriminator")
-
-        noise_mean = spec.mean
-        noise_variance = spec.variance
-        noise_tau = spec.tau
-        threshold = self.snr_threshold_power * noise_tau
+        print(f"Executing: {self.__class__.__name__}")
+        min_bin = self.min_bin
+        max_bin = self.max_bin
+        noise_mean = spec.mean[min_bin:max_bin]
+        noise_variance = spec.variance[min_bin:max_bin]
+        noise_tau = spec.tau[min_bin:max_bin]
+        threshold = self.snr_threshold * noise_tau
         threshold = np.clip(threshold, 1e-12, None)
 
-        sparse_spec = speck.spec
-        print(f"  Number of points before: {np.count_nonzero(sparse_spec)}")
+        sparse_spec = speck.spec[min_bin:max_bin, :]
+        # print(f"  Number of points before discrim: {np.count_nonzero(sparse_spec)}")
 
         sparse_power = (
             sparse_spec if not np.iscomplexobj(sparse_spec) 
@@ -71,7 +55,7 @@ class VariableSpectrumDiscriminator:
         for j, spectrum in enumerate(sparse_spec.T):
             indices = np.flatnonzero(sparse_power[:, j] >= threshold)
             new_points = np.empty(len(indices), dtype=DiscrimPoint)
-            new_points["i"] = indices
+            new_points["i"] = indices + min_bin
             new_points["j"] = j
             new_points["value"] = spectrum[indices]
             new_points["power"] = sparse_power[indices, j]
@@ -82,7 +66,7 @@ class VariableSpectrumDiscriminator:
         self.points = np.concatenate(slices)
         self.indptr = np.asarray(indptr, dtype=np.int32)
 
-        print(f"  Number of points after: {len(self.points)}")
+        # print(f"  Number of points after: {len(self.points)}")
         self.done = True
 
     def get_points_in_slice(self, j):

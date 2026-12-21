@@ -22,3 +22,4 @@ Requirements:
  - scipy>=1.18
  - uproot
  - tqdm
+ - pyyaml
