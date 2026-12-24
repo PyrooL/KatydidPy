@@ -6,14 +6,13 @@ Some differences:
 
 Current status:
  - Ported SpecProcessor and SpeckProcessor
- - Ported VariableSpectrumDiscriminator
+ - Ported VariableSpectrumDiscriminator (merges RFSlewToVec and time_in_acq calculation)
  - Ported LongTrackFinder (with minor modifications to the algorithm)
  - Ported ROOTTreeWriter
 
 To-do:
- - TrapOn segmenting/time_in_acq_c functionality (i.e. RFSlewToVec under a new name)
- - EventBuilder
- - DBSCAN
+ - EventBuilder \[note: not used in 2026 spectrum analysis\]
+ - DBSCAN track clustering
  - Migrate from ROOT trees to HDF5 for intermediate data storage (no point in using ROOT if our analysis is done in a different language)
  - In-progress: unified analysis configuration interface like the existing .yaml file system
 

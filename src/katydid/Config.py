@@ -27,13 +27,14 @@ _base_config : dict[str, dict] = {
     "speck": {
         "slices": int(F_MAX / (N_FFT * ROACH_AVG)),
         "header_bytes": HEADER_BYTES,
-        "trap_signal_bin": TRAP_SIGNAL_BIN,
-        "trap_signal_power": TRAP_SIGNAL_POWER,
+        # "spec_freq_avg": 1, # number of freq bins to average (for improving SNR with nonzero df/dt)
     },
     "discrim": {
         "min_bin": TRAP_SIGNAL_BIN + 5,
         "max_bin": N_FFT - 1,
         "snr_threshold": 7.0,
+        "trap_signal_bin": TRAP_SIGNAL_BIN,
+        "trap_signal_power": TRAP_SIGNAL_POWER,
         # "modulate": False,
         # "sigma_threshold": 0., 
         # "neighborhood_radius": 0,  

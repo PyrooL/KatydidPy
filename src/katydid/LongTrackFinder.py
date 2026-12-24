@@ -15,7 +15,6 @@ class LongTrackFinder:
         self.max_bin = 8191
         #
 
-
         daq_config = self.config.DAQ
         self.freq_bin_width_hz = daq_config["bandwidth_hz"] / daq_config["n_FFT"]
         self.time_bin_width_s = daq_config["ROACH_avg"] / self.freq_bin_width_hz
@@ -24,6 +23,7 @@ class LongTrackFinder:
         self.frequency_acceptance_bins = self.frequency_acceptance_hz / self.freq_bin_width_hz
         self.slope_scale_hz_per_s = self.freq_bin_width_hz / self.time_bin_width_s
         self.initial_slope_bins = self.initial_slope_hz_per_s / self.slope_scale_hz_per_s
+        self.min_slope_bins = self.min_slope_hz_per_s / self.slope_scale_hz_per_s
 
         self.done = False
 
@@ -70,7 +70,11 @@ class LongTrackFinder:
         last_point = start_point
         last_i = last_point["i"]
         last_j = last_point["j"]
-        track_points_idx = [start_point_idx]
+        track_points_idx = []
+        # this implementation starts on the same slice as start_point_idx, so
+        # it will always include the start point in the first acceptance region.
+        # otherwise make track_points_idx = [np.int64(start_point_idx)] and 
+        # start from start_point["j"] + 1
 
         for j in range(initial_j, len(self.DiscrimSpectrum.indptr) - 1):
 
@@ -127,6 +131,9 @@ class LongTrackFinder:
 
     def is_valid_track(self, track_candidate):
         if len(track_candidate) < self.min_points:
+            return False
+        track_points = self.points[track_candidate]
+        if self.slope_calc(track_points) < self.min_slope_bins:
             return False
         # TODO: fill out the rest
         return True

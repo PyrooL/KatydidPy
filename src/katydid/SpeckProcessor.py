@@ -1,3 +1,5 @@
+from pathlib import Path
+
 # from scipy.sparse import coo_matrix, csc_matrix # TODO
 import numpy as np
 
@@ -10,29 +12,22 @@ class SpeckProcessor:
     """
     def __init__(
             self, 
-            # Config,
-            filename = None,
-            filenames = None,
-            n_freq_bins = 8192,
-            freq_min = 0.,
-            freq_max = 2400e6,
-            ROACH_FFT_avg = 2, # number of sequential FFTs averaged on the DAQ before output to *.spec
-            spec_freq_avg = 1, # number of freq bins to average (for improving SNR with nonzero df/dt)
+            config,
+            filename : str | Path = None,
+            filenames : list[str | Path]= None,
             ):
 
-        # self.Config = Config
         if filename is not None:
-            self.filenames = [filename]
+            self.filenames = [Path(filename)]
         elif filenames is not None:
-            self.filenames = filenames
+            self.filenames = [Path(f) for f in filenames]
         else:
             raise TypeError("Missing required .speck filename(s)")
 
-        self.n_freq_bins = n_freq_bins
-        self.freq_min = freq_min
-        self.freq_max = freq_max
-        self.ROACH_FFT_avg  = ROACH_FFT_avg
-        self.spec_freq_avg = spec_freq_avg
+        self.config = config
+        for k, v in config.speck.items():
+            print(f"Configuring {self.__class__.__name__}: {k} = {v}")
+            setattr(self, k, v)
 
         self.loaded = False
         self.done = False
@@ -45,14 +40,7 @@ class SpeckProcessor:
             print("  load()")
             self.load()
         # do stuff?
-        print("  calculate_times()")
-        self.calculate_times()
         self.done = True
-
-    def calculate_times(self):
-        time_bin_width = self.ROACH_FFT_avg * self.n_freq_bins / 2400e6
-        self.time_in_run_c = (0.5 * np.arange(self.spec.shape[1])) * time_bin_width
-        self.time_in_acq_c = (0.5 * np.arange(self.spec.shape[1])) * time_bin_width # TODO: acq time
 
     def load(self):
         """
@@ -62,9 +50,13 @@ class SpeckProcessor:
         if self.loaded:
             return
         for f in self.filenames:
-            if not f.endswith(".speck"):
+            if not f.suffix == ".speck":
                 raise ValueError(f"Invalid file extension: {f}")
-        self.spec = np.concatenate([_speck_to_array(f) for f in self.filenames], axis = 0)
+        self.spec = np.concatenate(
+            [_speck_to_array(f) for f in self.filenames],
+            axis = 0, 
+            dtype = np.uint8,
+        )
         self.loaded = True
 
 
@@ -76,7 +68,6 @@ def _speck_to_array(
     headerSize=32,
 ):
     spec_array = []
-    dtype = np.dtype("B")
     n_bins = nFFT // 2
 
     try:
@@ -87,12 +78,12 @@ def _speck_to_array(
             start_packet=start_packet,
             headerSize=headerSize,
         ):
-            time_slice = np.zeros(n_bins, dtype=dtype)
+            time_slice = np.zeros(n_bins, dtype=np.uint8)
             time_slice[bins] = powers
             spec_array.append(time_slice)
     except IOError as e:
         print("Error While Opening the file!")
-    return np.array(spec_array, dtype=dtype).T
+    return np.array(spec_array, dtype=np.uint8).T
 
 def _speck_to_coo(speck_path, nFFT=8192, slices=-1, start_packet=0, headerSize=32):
     data = []
@@ -113,8 +104,7 @@ def _speck_to_coo(speck_path, nFFT=8192, slices=-1, start_packet=0, headerSize=3
     except IOError as e:
         print("Error While Opening the file!")
         
-    dtype = np.dtype("B")
-    data = np.asarray(data, dtype = dtype)
+    data = np.asarray(data, dtype = np.uint8)
     rows = np.asarray(rows, dtype = np.intp)
     cols = np.asarray(cols, dtype = np.intp)
     coo = (rows, cols)
@@ -124,7 +114,7 @@ def _speck_to_coo(speck_path, nFFT=8192, slices=-1, start_packet=0, headerSize=3
     # spec_coo = coo_matrix(
     #     (data, coo), 
     #     shape = (n_bins, n_packets), 
-    #     dtype = dtype
+    #     dtype = np.uint8
     # )
     # return spec_coo
 
@@ -147,8 +137,7 @@ def _speck_to_csc(speck_path, nFFT=8192, slices=-1, start_packet=0, headerSize=3
     except IOError as e:
         print("Error While Opening the file!")
         
-    dtype = np.dtype("B")
-    data = np.asarray(data, dtype = dtype)
+    data = np.asarray(data, dtype = np.uint8)
     indices = np.asarray(indices, dtype = np.intp)
     indptr = np.asarray(indices, dtype = np.intp)
     return (data, indices, indptr)
@@ -157,7 +146,7 @@ def _speck_to_csc(speck_path, nFFT=8192, slices=-1, start_packet=0, headerSize=3
     # spec_csc = csc_matrix(
     #     (data, indices, indptr), 
     #     shape = (n_bins, n_packets), 
-    #     dtype = dtype
+    #     dtype = np.uint8
     # )
     # return spec_csc
 
